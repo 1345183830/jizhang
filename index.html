@@ -1272,6 +1272,9 @@ function renderRecon() {
   });
   list.sort((a, b) => (a.shipDate || '').localeCompare(b.shipDate || ''));
   const st = stats(list);
+  // 退货单不计入货值/运费/利润/尾款汇总（与老版口径一致），但仍计入成本与明细单数
+  const active = list.filter(r => !r.isReturn);
+  const stR = stats(active);
   const mk = ym(curMonth);
   const reconciled = !!S.reconciledMonths[mk];
   const rg = RANGE.recon;
@@ -1291,14 +1294,14 @@ function renderRecon() {
     '<button class="pill ' + (reconciled ? '' : 'orange') + '" style="padding:6px 12px;font-size:13px" onclick="toggleReconciled()">' + (reconciled ? '✓ 已对账' : '○ 未对账') + '</button></div>' +
     '<div class="r6">' +
     r6box('发货单数', st.count, 'blue', false) +
-    r6box('货值总额', money(st.total), 'red', true) +
+    r6box('货值总额', money(stR.total), 'red', true) +
     r6box('货物总成本', money(st.cost), 'purple', true) +
     r6box('待结算成本(' + st.unsettledCount + '单)', money(st.unsettled), 'orange', true) +
-    r6box('总利润', money(st.profit), 'green', true) +
-    r6box('待收尾款(' + st.dueCount + '单)', money(st.due), 'orange', true) +
+    r6box('总利润', money(stR.profit), 'green', true) +
+    r6box('待收尾款(' + stR.dueCount + '单)', money(stR.due), 'orange', true) +
     '</div>' +
     '<div class="freightbox"><div class="ft">✈️ 运费统计</div>' +
-    '<div class="fl"><span>包邮运费（我们付）</span><b>' + money(st.freight) + '</b></div></div>' +
+    '<div class="fl"><span>包邮运费（我们付）</span><b>' + money(stR.freight) + '</b></div></div>' +
     '<div class="ratio3">' +
     '<div class="b"><div class="v blue">' + logisticN + '/' + list.length + '</div><div class="k">🚚 物流对账</div></div>' +
     '<div class="b"><div class="v green">' + paymentN + '/' + list.length + '</div><div class="k">💰 货款结算</div></div>' +
@@ -1310,7 +1313,7 @@ function renderRecon() {
     '</div>';
 
   const byLg = {};
-  list.forEach(r => {
+  active.forEach(r => {
     const k = r.logisticsCompany || '未指定';
     byLg[k] = byLg[k] || {n: 0, freight: 0, collect: 0, paid: 0, pending: 0, full: 0, partial: 0, total: 0};
     byLg[k].n++; byLg[k].freight += numv(r.freight); byLg[k].total += numv(r.totalPrice);
@@ -1330,7 +1333,7 @@ function renderRecon() {
   html += '<div id="b-settle">';
   html += '<div class="purplecard" style="margin-top:10px"><div class="pt">📊 本月物流汇总</div>' +
     '<div class="pl"><span>代收尾款总额</span><b>' + money(st.collection) + '</b></div>' +
-    '<div class="pl"><span>总运费</span><b>' + money(st.freight) + '</b></div></div>';
+    '<div class="pl"><span>总运费</span><b>' + money(stR.freight) + '</b></div></div>';
   html += lgKeys.map(k => {
     const x = byLg[k];
     const settle = x.collect - x.freight;
