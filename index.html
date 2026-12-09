@@ -1362,7 +1362,8 @@ function reconItem(r, idx) {
   const exp = EXPANDED.has(String(id));
   const itemLines = (r.items || []).length;
   const settledLines = (r.items || []).filter(i => i.settled).length;
-  const showProfit = r.shipper !== 'S';
+  const showProfit = true;
+  const profitSettleable = r.shipper !== 'S';
   const cost = itemCost(r), pf = profitOf(r);
   let tags = '';
   if (r.paymentType === 'full') tags += '<span class="tag tg-yellow">全款</span>';
@@ -1392,7 +1393,7 @@ function reconItem(r, idx) {
     '<div class="dchecks">' +
     chkBtn(r, 'logistics', '物流对账', r.logisticsReconciled) +
     chkBtn(r, 'payment', '货款结算', r.paymentSettled) +
-    (showProfit ? chkBtn(r, 'profit', '利润结算', r.profitSettled) : '') +
+    (profitSettleable ? chkBtn(r, 'profit', '利润结算', r.profitSettled) : '') +
     '</div>' +
     '<div class="dactions">' +
     '<button class="a-copy" onclick="copyRecord(\'' + id + '\')">📋 复制</button>' +
@@ -1409,7 +1410,7 @@ function reconItem(r, idx) {
   const pills = '<div class="dtoggles">' +
     tgBtn(r, 'logistics', '物流', r.logisticsReconciled) +
     tgBtn(r, 'payment', '货款', r.paymentSettled) +
-    (showProfit ? tgBtn(r, 'profit', '利润', r.profitSettled) : '') + '</div>';
+    (profitSettleable ? tgBtn(r, 'profit', '利润', r.profitSettled) : '') + '</div>';
   return '<div class="ditem' + (exp ? ' open' : '') + '">' +
     '<div onclick="toggleDetail(\'' + id + '\')">' +
     '<div class="dhead"><span class="idx">' + idx + '. ' + (r.shipDate || '') + '</span>' + tags + '</div>' +
