@@ -1845,8 +1845,15 @@ function importFile(input) {
   fr.readAsText(f, 'utf-8');
 }
 function applyImport(text, name) {
-  let data;
-  try { data = JSON.parse(text); } catch (e) { toast('文件格式错误，需要 JSON 备份文件'); return; }
+  let clean = String(text == null ? '' : text).replace(/\uFEFF/g, '').trim();
+  let data = null, parseErr = '';
+  try { data = JSON.parse(clean); }
+  catch (e1) {
+    parseErr = e1 && e1.message ? e1.message : String(e1);
+    const m = clean.match(/[\{\[][\s\S]*[\}\]]/);
+    if (m) { try { data = JSON.parse(m[0]); } catch (e2) { parseErr = e2 && e2.message ? e2.message : String(e2); } }
+  }
+  if (!data) { toast('备份解析失败，可能粘贴不完整：' + parseErr); return; }
   const recs = Array.isArray(data) ? data : data.records;
   if (!Array.isArray(recs)) { toast('未找到记录数据'); return; }
   if (!confirm('导入 ' + recs.length + ' 条记录，将覆盖当前数据（当前 ' + S.records.length + ' 条），确定？')) return;
@@ -1862,7 +1869,7 @@ function applyImport(text, name) {
 }
 function openPaste() {
   openSheet('粘贴导入',
-    '<div style="font-size:13px;color:#8b94a3;line-height:1.6;margin-bottom:10px">支持两种内容：① 备份 JSON 全文；② 每行一条，逗号或制表符分隔：<br>日期, 发货人, 货物, 总价, 包邮/到付, 全款/定金, 定金, 物流, 运费, 单号</div>' +
+    '<div style="font-size:13px;color:#8b94a3;line-height:1.6;margin-bottom:10px">手机上更推荐用「文件导入」直接选备份文件，不走粘贴。粘贴支持：① 备份 JSON 全文；② 每行一条，逗号或制表符分隔：<br>日期, 发货人, 货物, 总价, 包邮/到付, 全款/定金, 定金, 物流, 运费, 单号</div>' +
     '<textarea class="inp" id="pasteBox" style="height:180px" placeholder="粘贴到这里..."></textarea>' +
     '<button class="save" style="height:46px;margin-top:12px" onclick="doPaste()">开始导入</button>');
 }
