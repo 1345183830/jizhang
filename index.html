@@ -237,6 +237,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
 .fr.or{color:#d98a2b}
 .fr.due{color:#d98a2b}
 .dexp{margin-top:10px;padding-top:10px;border-top:1px dashed #e6ebf2}
+.dremark{margin-top:8px;font-size:12.5px;color:#8b6b1a;background:#fff8ec;border-radius:8px;padding:8px 10px;line-height:1.5;word-break:break-all}
 .costline{display:flex;justify-content:space-between;align-items:center;background:#f4f7fb;border-radius:8px;padding:9px 11px;font-size:12.5px;color:#5a6678;margin-top:8px}
 .costline .pf{color:#189a52;font-weight:600}
 .ititle{font-size:12.5px;color:#6b7688;margin:12px 0 7px}
@@ -1388,6 +1389,7 @@ function reconItem(r, idx) {
   const expHtml = exp ? (
     '<div class="dexp">' +
     (payTags ? '<div class="tags">' + payTags + '</div>' : '') +
+    (r.remark ? '<div class="dremark">📝 ' + esc(r.remark) + '</div>' : '') +
     '<div class="costline"><span>总成本：' + money(cost) + '</span>' + (showProfit ? '<span class="pf">💰 利润：' + money(pf) + '</span>' : '') + '</div>' +
     (itemLines ? '<div class="ititle">🧱 货物明细（可单独结算货款）</div>' + itemsHtml : '') +
     '<div class="dchecks">' +
