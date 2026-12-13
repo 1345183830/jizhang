@@ -378,10 +378,10 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
       <button class="save" style="height:42px;font-size:14.5px;margin-top:10px;background:#fff;color:#1a9a55;border:1px solid #22a05a;box-shadow:none" onclick="markBackup()">✓ 我已备份（标记今日）</button>
       <button class="save" style="height:42px;font-size:14.5px;margin-top:10px;background:#fff;color:#8b3fd0;border:1px solid #b58ae0;box-shadow:none" onclick="openPaste()">📋 粘贴导入（手机推荐）</button>
       <button class="save" style="height:42px;font-size:14.5px;margin-top:10px;background:#fff;color:#e08a15;border:1px solid #f0b96a;box-shadow:none" onclick="openRecycle()">🗑️ 回收站 <span id="rcCount">0</span></button>
-      <div class="notice">数据自动保存在本机，建议每周导出一次备份</div>
+      <div class="notice">数据自动保存在本机。手机备份：点「复制备份全文」粘到备忘录保存；恢复时用「粘贴导入」或「文件导入」选备份文件。.json 文件在备忘录里只显示成卡片、看不到正文属正常，数据没有丢。</div>
     </div>
   </div>
-  <input type="file" id="fileIn" accept=".json,application/json" style="display:none" onchange="importFile(this)">
+  <input type="file" id="fileIn" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="importFile(this)">
 </div>
 
 <div class="page" id="p-add">
@@ -1235,10 +1235,16 @@ function copyRecord(id) {
 }
 function fallbackCopy(txt, done) {
   const ta = document.createElement('textarea');
-  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select();
-  try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请长按选择'); }
+  ta.value = txt;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px';
+  ta.style.width = '1px'; ta.style.height = '1px';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   document.body.removeChild(ta);
+  if (ok) done(); else toast('复制失败，请长按页面选择文字');
 }
 function delRecord(id) {
   if (!confirm('删除后可在回收站找回，确定删除？')) return;
