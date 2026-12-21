@@ -114,10 +114,12 @@ padding:0 13px;height:44px;margin:0 12px 12px}
 .sumhead .s b{color:#e0453a;font-weight:600}
 .sumshipper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #f0f3f7;font-size:13px;color:#8b94a3}
 .shipchip{background:#eaf3fd;color:#2f7cd0;border-radius:6px;padding:3px 9px;font-size:12.5px}
-.shfilter{display:flex;gap:7px;overflow-x:auto;padding:4px 12px 14px;margin-top:-2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shrow{display:flex;align-items:center;padding:0 12px 12px;margin-top:-3px}
+.shlab{flex:0 0 auto;font-size:12px;color:#8b94a3;margin-right:8px;letter-spacing:.5px}
+.shfilter{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .shfilter::-webkit-scrollbar{display:none}
-.shfilter .chip{flex:0 0 auto;padding:7px 13px;border-radius:18px;background:#f5f8fc;border:1px solid #e6ebf2;color:#4b5563;font-size:12.5px;line-height:1.25}
-.shfilter .chip.on{background:#2f7cd0;border-color:#2f7cd0;color:#fff;font-weight:600}
+.shfilter .chip{flex:0 0 auto;padding:5px 11px;border-radius:14px;background:#fff;border:1px solid #e2e8f1;color:#5b6675;font-size:12px;line-height:1.3}
+.shfilter .chip.on{background:#eaf3fd;border-color:#b9d6f5;color:#2f7cd0;font-weight:600}
 .rec{background:#fff;margin:0 12px 10px;padding:14px 16px 12px;border-radius:12px;box-shadow:0 1px 3px rgba(20,45,80,.06)}
 .rec .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .rec .gname{font-size:15.5px;font-weight:700;line-height:1.35;flex:1}
@@ -509,7 +511,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
     <button class="chip" data-f="unpaid" onclick="pickChip('bills','unpaid')">尾款未收</button>
     <button class="chip" data-f="paid" onclick="pickChip('bills','paid')">尾款已收</button>
   </div>
-  <div class="shfilter" id="bShChips"></div>
+  <div class="shrow"><span class="shlab">发货人</span><div class="shfilter" id="bShChips"></div></div>
   <div id="bList"></div>
 </div>
 
@@ -530,7 +532,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
     <button class="chip" data-f="payment" onclick="pickChip('recon','payment')">货款未结</button>
     <button class="chip" data-f="profit" onclick="pickChip('recon','profit')">利润未结</button>
   </div>
-  <div class="shfilter" id="rShChips"></div>
+  <div class="shrow"><span class="shlab">发货人</span><div class="shfilter" id="rShChips"></div></div>
   <div id="rBody"></div>
 </div>
 
@@ -564,7 +566,7 @@ let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
 let RECON_SH = '';
 let BILL_SH = '';
-const APP_BUILD = '20261221231540';
+const APP_BUILD = '20261221232003';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
@@ -690,9 +692,25 @@ function inRange(list, r) {
   if (!rg || !rg.from) return list;
   return list.filter(x => (x.shipDate || '') >= rg.from && (x.shipDate || '') <= rg.to);
 }
+function periodTitle(page) {
+  const rg = RANGE[page];
+  if (rg && rg.from && rg.to) return monthShort(rg.from) + ' ~ ' + monthShort(rg.to);
+  return ymTitle(curMonth);
+}
+function monthShort(dstr) {
+  const p = String(dstr || '').split('-');
+  return p.length >= 3 ? (Number(p[1]) + '月' + Number(p[2]) + '日') : dstr;
+}
 function listFor(page, d) {
-  let l = monthList(d);
-  return inRange(l, page);
+  const rg = RANGE[page];
+  // 选了自定义区间：跨月统计整个区间，而不是只在本月里筛
+  if (rg && rg.from && rg.to) {
+    return S.records.filter(r => {
+      const sd = (r.shipDate || '').slice(0, 10);
+      return sd >= rg.from && sd <= rg.to;
+    });
+  }
+  return monthList(d);
 }
 function stats(list) {
   const paid = l => l.filter(r => !r.paymentSettled).reduce((s, r) => s + itemCost(r), 0);
@@ -1212,14 +1230,14 @@ function renderBills() {
   list0.forEach(r => { const k = r.shipper || '未填'; bySh0[k] = (bySh0[k] || 0) + 1; });
   const shEl = $('bShChips');
   if (shEl) {
-    shEl.innerHTML = '<button class="chip ' + (BILL_SH === '' ? 'on' : '') + '" onclick="setBillShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
+    shEl.innerHTML = '<button class="chip ' + (BILL_SH === '' ? 'on' : '') + '" onclick="setBillShipper(\'\')">全部 (' + list0.length + ')</button>' +
       Object.keys(bySh0).sort().map(k => '<button class="chip ' + (BILL_SH === k ? 'on' : '') + '" onclick="setBillShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh0[k] + ')</button>').join('');
   }
   const rg = RANGE.bills;
   $('bRangePill').classList.toggle('active', !!rg);
-  $('bRangePill').querySelector('span').textContent = rg ? (rg.from + ' ~ ' + rg.to) : '自定义日期区间';
+  $('bRangePill').querySelector('span').textContent = rg ? (monthShort(rg.from) + ' ~ ' + monthShort(rg.to)) : '自定义日期区间';
 
-  let html = '<div class="sumbox"><div class="sumhead"><div class="t">' + ymTitle(curMonth) + '</div><div class="s">' + st.count + '单 · <b>' + money(st.total) + '</b></div></div>';
+  let html = '<div class="sumbox"><div class="sumhead"><div class="t">' + periodTitle('bills') + '</div><div class="s">' + st.count + '单 · <b>' + money(st.total) + '</b></div></div>';
   html += '</div>';
   html += list.map(r => billCard(r)).join('') || '<div class="empty">没有符合条件的记录</div>';
   $('bList').innerHTML = html;
@@ -1337,7 +1355,7 @@ function renderRecon() {
   const reconciled = !!S.reconciledMonths[mk];
   const rg = RANGE.recon;
   $('rRangePill').classList.toggle('active', !!rg);
-  $('rRangePill').querySelector('span').textContent = rg ? (rg.from + ' ~ ' + rg.to) : '自定义日期区间';
+  $('rRangePill').querySelector('span').textContent = rg ? (monthShort(rg.from) + ' ~ ' + monthShort(rg.to)) : '自定义日期区间';
 
   const logisticN = list.filter(r => r.logisticsReconciled).length;
   const paymentN = list.filter(r => r.paymentSettled).length;
@@ -1348,7 +1366,7 @@ function renderRecon() {
 
   let html = '';
   html += '<div class="sumbox">' +
-    '<div class="sumhead"><div class="t">' + ymTitle(curMonth) + '对账单</div>' +
+    '<div class="sumhead"><div class="t">' + periodTitle('recon') + '对账单</div>' +
     '<button class="pill ' + (reconciled ? '' : 'orange') + '" style="padding:6px 12px;font-size:13px" onclick="toggleReconciled()">' + (reconciled ? '✓ 已对账' : '○ 未对账') + '</button></div>' +
     '<div class="r6">' +
     r6box('发货单数', st.count, 'blue', false) +
@@ -1375,7 +1393,7 @@ function renderRecon() {
   const shKeys = Object.keys(bySh).sort();
   const shEl2 = $('rShChips');
   if (shEl2) {
-    shEl2.innerHTML = '<button class="chip ' + (RECON_SH === '' ? 'on' : '') + '" onclick="setReconShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
+    shEl2.innerHTML = '<button class="chip ' + (RECON_SH === '' ? 'on' : '') + '" onclick="setReconShipper(\'\')">全部 (' + list0.length + ')</button>' +
       shKeys.map(k => '<button class="chip ' + (RECON_SH === k ? 'on' : '') + '" onclick="setReconShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh[k] + ')</button>').join('');
   }
 
