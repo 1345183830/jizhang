@@ -292,7 +292,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
 <body>
 <div class="hd">
   <h1>📦 发货记账本</h1>
-  <div class="sub" id="hdrSub">2026年11月 · 共20单</div>
+  <div class="sub" id="hdrSub">载入中…</div>
 </div>
 
 <div class="page on" id="p-home">
@@ -304,7 +304,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
   <div class="pillrow">
     <button class="pill" id="hRangePill" onclick="openRange('home')">📅 <span>自定义日期区间</span></button>
   </div>
-  <div class="stats" id="hStats"></div>
+  <div class="stats" id="hStats"><div class="stat"><div class="k">正在载入…</div><div class="v blue">⏳</div></div><div class="stat"><div class="k">正在载入…</div><div class="v blue">⏳</div></div></div>
   <div class="card">
     <div class="cardhead"><div class="l">📊 趋势图（可滑动·点击选择月份）</div></div>
     <div class="chartwrap"><div class="chart" id="hTrend"></div></div>
@@ -557,7 +557,12 @@ const $ = id => document.getElementById(id);
 const pad2 = n => (n < 10 ? '0' : '') + n;
 const ym = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1);
 const ymTitle = d => d.getFullYear() + '年' + (d.getMonth() + 1) + '月';
-const money = n => '¥' + (Number(n) || 0).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const money = (function () {
+  var nf = null;
+  try { nf = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } catch (e) { nf = null; }
+  if (!nf) return function (n) { return '¥' + (Number(n) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  return function (n) { return '¥' + nf.format(Number(n) || 0); };
+})();
 const plain = n => { const v = Number(n) || 0; return (Math.round(v * 100) / 100).toString(); };
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
 
@@ -613,6 +618,18 @@ async function loadAll() {
     normalizeIds();
     return true;
   }
+  return false;
+}
+function loadLocal() {
+  try {
+    const local = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (local && local.state && (local.state.records || []).length) {
+      S = Object.assign(S, local.state);
+      META = Object.assign(META, local.meta || {});
+      normalizeIds();
+      return true;
+    }
+  } catch (e) {}
   return false;
 }
 function normalizeIds() {
@@ -2221,33 +2238,59 @@ function bindDraft() {
     if (el) el.addEventListener('change', saveDraft);
   });
 }
-(async function init() {
-  const loaded = await loadAll();
-  if (!loaded) {
-    seedFromTag();
-    await saveAll(true);
-  }
-  // datalist
-  const dl = document.createElement('datalist');
-  dl.id = 'goodsDL';
-  document.body.appendChild(dl);
-  const refreshDL = () => { dl.innerHTML = goodsOptions(); };
-  window.refreshGoodsDL = refreshDL;
-  refreshDL();
+(function init() {
+  let booted = false;
+  function bootApp(hasData) {
+    if (booted) return;
+    booted = true;
+    // datalist
+    const dl = document.createElement('datalist');
+    dl.id = 'goodsDL';
+    document.body.appendChild(dl);
+    const refreshDL = () => { dl.innerHTML = goodsOptions(); };
+    window.refreshGoodsDL = refreshDL;
+    refreshDL();
 
-  fillSelects();
-  $('aDate').value = todayStr();
-  addGoodsLine('', '', 1);
-  toggleSecInit();
-  if ($('qkYear') && !$('qkYear').value) $('qkYear').value = new Date().getFullYear();
-  bindDraft();
-  restoreDraft();
-  renderAll();
-  saveAll(true);
-  if (!S.records.length) setTimeout(() => toast('还没有数据：请在首页「数据管理」里文件导入备份'), 500);
-  // 每次渲染后刷新货物候选
-  const _renderAll = renderAll;
-  window.renderAll = function () { refreshDL(); _renderAll(); };
+    fillSelects();
+    $('aDate').value = todayStr();
+    addGoodsLine('', '', 1);
+    toggleSecInit();
+    if ($('qkYear') && !$('qkYear').value) $('qkYear').value = new Date().getFullYear();
+    bindDraft();
+    restoreDraft();
+    renderAll();
+    if (!S.records.length) setTimeout(() => toast('还没有数据：请在首页「数据管理」里文件导入备份'), 500);
+    // 每次渲染后刷新货物候选
+    const _renderAll = renderAll;
+    window.renderAll = function () { refreshDL(); _renderAll(); };
+  }
+
+  // 1) 首屏：先同步用本机缓存（或离线版内嵌数据）立刻出内容，不等数据库
+  let quick = loadLocal();
+  let fromSeed = false;
+  if (!quick) { quick = seedFromTag(); fromSeed = quick; }
+  if (quick) bootApp(true);
+
+  // 2) 后台再与 IndexedDB 对齐，若数据库更新则静默刷新
+  (async function () {
+    let idb = null;
+    try { idb = await idbGet(); } catch (e) {}
+    const hasIdb = !!(idb && idb.state && (idb.state.records || []).length);
+    if (hasIdb) {
+      const newer = !quick || ((idb.meta && idb.meta.ts) || 0) > ((META && META.ts) || 0);
+      if (newer) {
+        S = Object.assign(S, idb.state);
+        META = Object.assign(META, idb.meta || {});
+        normalizeIds();
+        if (booted) { fillSelects(); renderAll(); }
+        else bootApp(true);
+        return;
+      }
+    }
+    if (!booted) bootApp(!!quick);
+    // 只有“纯靠内嵌种子启动且库里没数据”时才写一次库
+    if (fromSeed && !hasIdb) saveAll(true);
+  })();
 })();
 
 /* ===================== 发货日期滚轮选择器 ===================== */
