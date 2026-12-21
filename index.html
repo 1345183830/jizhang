@@ -1235,7 +1235,7 @@ function billCard(r) {
     ? '<div class="l3 retline">↩ ' + payerShort(r.returnFreightPayer) + ' · 原' + money(rtOrigFreight(r)) + '+退' + money(r.returnFreight) + '</div>' : '';
   return '<div class="rec">' +
     '<div class="l1"><div class="gname">' + esc(goodsDisplayName(r)) + '</div><div class="amt">' + money(r.totalPrice) + '</div></div>' +
-    '<div class="l2"><span>📅 发货 ' + (r.shipDate || '') + '</span><span>👤 ' + esc(r.shipper || '') + '</span>' + (r.receiver ? '<span>📍 ' + esc(r.receiver) + '</span>' : '') + '</div>' +
+    '<div class="l2"><span>📅 发货 ' + (r.shipDate || '') + '</span><span>👤 ' + esc(r.shipper || '') + '</span>' + (r.receiver ? '<span>📍 收货人 ' + esc(r.receiver) + '</span>' : '') + '</div>' +
     '<div class="l3">🚚 ' + esc(r.logisticsCompany || '') + (r.trackingNumber ? ' · ' + esc(r.trackingNumber) : '') + '</div>' + retLine +
     '<div class="tags">' + tags + '</div>' + remark +
     '<div class="acts">' +
@@ -1460,7 +1460,7 @@ function reconItem(r, idx) {
     '<div class="dhead"><span class="idx">' + idx + '. ' + (r.shipDate || '') + '</span>' + tags + '</div>' +
     '<div class="dgname">' + esc(goodsDisplayName(r)) + '<span class="a">' + money(r.totalPrice) + '</span></div>' +
     '<div class="drow2"><div class="dleft">' + settTag + '</div><div class="dright">' + fTag + '</div></div>' +
-    '<div class="drow2"><div class="dleft"><span>🚚 ' + esc(r.logisticsCompany || '') + '</span><span>👤 ' + esc(r.shipper || '') + '</span>' + (r.receiver ? '<span>📍 ' + esc(r.receiver) + '</span>' : '') + '</div><div class="dright">' + bTag + '</div></div>' +
+    '<div class="drow2"><div class="dleft"><span>🚚 ' + esc(r.logisticsCompany || '') + '</span><span>👤 ' + esc(r.shipper || '') + '</span>' + (r.receiver ? '<span>📍 收货人 ' + esc(r.receiver) + '</span>' : '') + '</div><div class="dright">' + bTag + '</div></div>' +
     (r.isReturn ? '<div class="drow2"><div class="dleft retline">↩ ' + payerShort(r.returnFreightPayer) + ' · 原' + money(rtOrigFreight(r)) + '+退' + money(r.returnFreight) + '</div></div>' : '') +
     '</div>' + expHtml + (exp ? '' : pills) + '</div>';
 }
