@@ -509,6 +509,7 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
     <button class="chip" data-f="unpaid" onclick="pickChip('bills','unpaid')">尾款未收</button>
     <button class="chip" data-f="paid" onclick="pickChip('bills','paid')">尾款已收</button>
   </div>
+  <div class="shfilter" id="bShChips"></div>
   <div id="bList"></div>
 </div>
 
@@ -529,9 +530,11 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
     <button class="chip" data-f="payment" onclick="pickChip('recon','payment')">货款未结</button>
     <button class="chip" data-f="profit" onclick="pickChip('recon','profit')">利润未结</button>
   </div>
+  <div class="shfilter" id="rShChips"></div>
   <div id="rBody"></div>
 </div>
 
+<div id="appVer" style="text-align:center;color:#c8d0db;font-size:11px;padding:18px 0 88px"></div>
 <div class="nav">
   <button class="nv on" data-p="home" onclick="go('home')"><span class="ic">🏠</span>首页</button>
   <button class="nv plus" data-p="add" onclick="go('add')"><span class="ic">＋</span>记账</button>
@@ -560,7 +563,8 @@ let RANGE = {home: null, bills: null, recon: null};
 let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
 let RECON_SH = '';
-const APP_BUILD = '20261221230109';
+let BILL_SH = '';
+const APP_BUILD = '20261221231055';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
@@ -1189,6 +1193,7 @@ function renderBills() {
   const list0 = listFor('bills', curMonth);
   const q = ($('bSearch').value || '').trim().toLowerCase();
   let list = list0.filter(r => {
+    if (BILL_SH && (r.shipper || '未填') !== BILL_SH) return false;
     if (PENDING_ONLY && r.shipStatus !== 'pending') return false;
     if (q) {
       const hay = [r.goodsName, r.trackingNumber, r.remark, r.logisticsCompany, r.shipper, r.receiver].join(' ').toLowerCase();
@@ -1203,15 +1208,18 @@ function renderBills() {
   });
   list.sort((a, b) => (b.shipDate || '').localeCompare(a.shipDate || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   const st = stats(list);
-  const bySh = {};
-  list.forEach(r => bySh[r.shipper] = (bySh[r.shipper] || 0) + 1);
-  const shChips = Object.keys(bySh).sort().map(k => '<span class="shipchip">' + esc(k) + ' (' + bySh[k] + '单)</span>').join('');
+  const bySh0 = {};
+  list0.forEach(r => { const k = r.shipper || '未填'; bySh0[k] = (bySh0[k] || 0) + 1; });
+  const shEl = $('bShChips');
+  if (shEl) {
+    shEl.innerHTML = '<button class="chip ' + (BILL_SH === '' ? 'on' : '') + '" onclick="setBillShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
+      Object.keys(bySh0).sort().map(k => '<button class="chip ' + (BILL_SH === k ? 'on' : '') + '" onclick="setBillShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh0[k] + ')</button>').join('');
+  }
   const rg = RANGE.bills;
   $('bRangePill').classList.toggle('active', !!rg);
   $('bRangePill').querySelector('span').textContent = rg ? (rg.from + ' ~ ' + rg.to) : '自定义日期区间';
 
   let html = '<div class="sumbox"><div class="sumhead"><div class="t">' + ymTitle(curMonth) + '</div><div class="s">' + st.count + '单 · <b>' + money(st.total) + '</b></div></div>';
-  html += shChips ? '<div class="sumshipper">发货人：' + shChips + '</div>' : '';
   html += '</div>';
   html += list.map(r => billCard(r)).join('') || '<div class="empty">没有符合条件的记录</div>';
   $('bList').innerHTML = html;
@@ -1365,10 +1373,11 @@ function renderRecon() {
   const bySh = {};
   list0.forEach(r => { const k = r.shipper || '未填'; bySh[k] = (bySh[k] || 0) + 1; });
   const shKeys = Object.keys(bySh).sort();
-  html += '<div class="shfilter">' +
-    '<button class="chip ' + (RECON_SH === '' ? 'on' : '') + '" onclick="setReconShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
-    shKeys.map(k => '<button class="chip ' + (RECON_SH === k ? 'on' : '') + '" onclick="setReconShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh[k] + ')</button>').join('') +
-    '</div>';
+  const shEl2 = $('rShChips');
+  if (shEl2) {
+    shEl2.innerHTML = '<button class="chip ' + (RECON_SH === '' ? 'on' : '') + '" onclick="setReconShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
+      shKeys.map(k => '<button class="chip ' + (RECON_SH === k ? 'on' : '') + '" onclick="setReconShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh[k] + ')</button>').join('');
+  }
 
   const byLg = {};
   active.forEach(r => {
@@ -1415,6 +1424,10 @@ function renderRecon() {
 function setReconShipper(k) {
   RECON_SH = (RECON_SH === k) ? '' : k;
   renderRecon();
+}
+function setBillShipper(k) {
+  BILL_SH = (BILL_SH === k) ? '' : k;
+  renderBills();
 }
 function r6box(k, v, cls, isMoney) {
   return '<div class="b"><div class="v ' + cls + '">' + v + '</div><div class="k">' + k + '</div></div>';
@@ -2280,6 +2293,7 @@ function bindDraft() {
     const refreshDL = () => { dl.innerHTML = goodsOptions(); };
     window.refreshGoodsDL = refreshDL;
     refreshDL();
+    if ($('appVer')) $('appVer').textContent = '版本 ' + String(APP_BUILD).replace(/^20(\d\d)(\d\d)(\d\d).*/, '20$1-$2-$3');
 
     fillSelects();
     $('aDate').value = todayStr();
