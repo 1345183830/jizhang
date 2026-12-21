@@ -114,9 +114,9 @@ padding:0 13px;height:44px;margin:0 12px 12px}
 .sumhead .s b{color:#e0453a;font-weight:600}
 .sumshipper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #f0f3f7;font-size:13px;color:#8b94a3}
 .shipchip{background:#eaf3fd;color:#2f7cd0;border-radius:6px;padding:3px 9px;font-size:12.5px}
-.shfilter{display:flex;gap:7px;overflow-x:auto;padding:10px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shfilter{display:flex;gap:7px;overflow-x:auto;padding:4px 12px 14px;margin-top:-2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .shfilter::-webkit-scrollbar{display:none}
-.shfilter .chip{flex:0 0 auto;padding:7px 12px;border-radius:18px;background:#fff;border:1px solid #e6ebf2;color:#4b5563;font-size:12.5px}
+.shfilter .chip{flex:0 0 auto;padding:7px 13px;border-radius:18px;background:#f5f8fc;border:1px solid #e6ebf2;color:#4b5563;font-size:12.5px;line-height:1.25}
 .shfilter .chip.on{background:#2f7cd0;border-color:#2f7cd0;color:#fff;font-weight:600}
 .rec{background:#fff;margin:0 12px 10px;padding:14px 16px 12px;border-radius:12px;box-shadow:0 1px 3px rgba(20,45,80,.06)}
 .rec .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -564,7 +564,7 @@ let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
 let RECON_SH = '';
 let BILL_SH = '';
-const APP_BUILD = '20261221231055';
+const APP_BUILD = '20261221231540';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
