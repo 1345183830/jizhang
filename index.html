@@ -114,6 +114,10 @@ padding:0 13px;height:44px;margin:0 12px 12px}
 .sumhead .s b{color:#e0453a;font-weight:600}
 .sumshipper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #f0f3f7;font-size:13px;color:#8b94a3}
 .shipchip{background:#eaf3fd;color:#2f7cd0;border-radius:6px;padding:3px 9px;font-size:12.5px}
+.shfilter{display:flex;gap:7px;overflow-x:auto;padding:10px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shfilter::-webkit-scrollbar{display:none}
+.shfilter .chip{flex:0 0 auto;padding:7px 12px;border-radius:18px;background:#fff;border:1px solid #e6ebf2;color:#4b5563;font-size:12.5px}
+.shfilter .chip.on{background:#2f7cd0;border-color:#2f7cd0;color:#fff;font-weight:600}
 .rec{background:#fff;margin:0 12px 10px;padding:14px 16px 12px;border-radius:12px;box-shadow:0 1px 3px rgba(20,45,80,.06)}
 .rec .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .rec .gname{font-size:15.5px;font-weight:700;line-height:1.35;flex:1}
@@ -555,6 +559,8 @@ let curYear = new Date().getFullYear();
 let RANGE = {home: null, bills: null, recon: null};
 let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
+let RECON_SH = '';
+const APP_BUILD = '20261221230109';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
@@ -1302,6 +1308,7 @@ function renderRecon() {
   const list0 = listFor('recon', curMonth);
   const q = ($('rSearch').value || '').trim().toLowerCase();
   let list = list0.filter(r => {
+    if (RECON_SH && (r.shipper || '未填') !== RECON_SH) return false;
     if (q) {
       const hay = [r.goodsName, r.trackingNumber, r.remark, r.logisticsCompany, r.shipper, r.receiver].join(' ').toLowerCase();
       if (hay.indexOf(q) < 0) return false;
@@ -1355,6 +1362,14 @@ function renderRecon() {
     '<div class="bk">已结 ' + settledU + '/' + totalU + ' 台 · 未结货物成本</div></div>' +
     '</div>';
 
+  const bySh = {};
+  list0.forEach(r => { const k = r.shipper || '未填'; bySh[k] = (bySh[k] || 0) + 1; });
+  const shKeys = Object.keys(bySh).sort();
+  html += '<div class="shfilter">' +
+    '<button class="chip ' + (RECON_SH === '' ? 'on' : '') + '" onclick="setReconShipper(\'\')">全部发货人 (' + list0.length + ')</button>' +
+    shKeys.map(k => '<button class="chip ' + (RECON_SH === k ? 'on' : '') + '" onclick="setReconShipper(\'' + esc(k).replace(/'/g, '') + '\')">' + esc(k) + ' (' + bySh[k] + ')</button>').join('') +
+    '</div>';
+
   const byLg = {};
   active.forEach(r => {
     const k = r.logisticsCompany || '未指定';
@@ -1396,6 +1411,10 @@ function renderRecon() {
   html += '</div>';
   $('rBody').innerHTML = html;
   if (SEC.settle === false) { const b = $('b-settle'); if (b) b.style.display = 'none'; }
+}
+function setReconShipper(k) {
+  RECON_SH = (RECON_SH === k) ? '' : k;
+  renderRecon();
 }
 function r6box(k, v, cls, isMoney) {
   return '<div class="b"><div class="v ' + cls + '">' + v + '</div><div class="k">' + k + '</div></div>';
@@ -2446,6 +2465,28 @@ function closeDatePicker() {
   DP = null;
 }
 
+
+/* ===================== 版本自检：线上有新版本自动刷新 ===================== */
+(function autoUpdate() {
+  try {
+    if (typeof location === 'undefined' || !/^https?:/.test(location.protocol)) return;
+    if (typeof fetch !== 'function') return;
+    var check = function () {
+      try {
+        fetch('version.json?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+          try {
+            if (!d || !d.v || d.v === APP_BUILD) return;
+            if (sessionStorage.getItem('jzb_upd') === d.v) return;
+            sessionStorage.setItem('jzb_upd', d.v);
+            location.replace(location.pathname + '?v=' + encodeURIComponent(d.v));
+          } catch (e) {}
+        }).catch(function () {});
+      } catch (e) {}
+    };
+    if (document.readyState === 'complete') setTimeout(check, 800);
+    else if (window.addEventListener) window.addEventListener('load', function () { setTimeout(check, 800); });
+  } catch (e) {}
+})();
 
 </script>
 </body>
