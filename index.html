@@ -215,6 +215,11 @@ padding:10px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;
 .notice{font-size:12.5px;color:#9aa4b2;text-align:center;padding:6px 0 0}
 .draftbar{display:flex;align-items:center;justify-content:space-between;margin:6px 0 2px;font-size:12.5px;color:#8b94a3}
 .draftbar .ghostbtn{height:34px;padding:0 14px;font-size:13px;border:1px solid #e3e8ef;border-radius:8px;background:#fff;color:#4b5563;box-shadow:0 1px 2px rgba(20,45,80,.04)}
+.gpick{position:fixed;z-index:95;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(20,45,80,.18);padding:4px;display:none;max-height:36vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.gpick div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;font-size:14.5px;color:#1b2532;border-radius:9px;white-space:nowrap}
+.gpick div span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gpick div:active,.gpick div.on{background:#eef4fd}
+.gpick i{font-style:normal;font-size:12px;color:#9aa4b2;flex:0 0 auto}
 .dpmask{position:fixed;inset:0;background:rgba(15,25,40,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:0 22px;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}
 .dpmask.on{opacity:1;visibility:visible}
 .dp{background:#fff;width:100%;max-width:400px;border-radius:18px;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.18);opacity:0;transition:opacity .16s ease}
@@ -575,7 +580,7 @@ let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
 let RECON_SH = '';
 let BILL_SH = '';
-const APP_BUILD = '20261221233644';
+const APP_BUILD = '20261228112911';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
@@ -1020,7 +1025,7 @@ function addGoodsLine(name, cost, qty) {
   const wrap = $('aItems');
   const row = document.createElement('div');
   row.className = 'goodsline';
-  row.innerHTML = '<input class="inp gname" list="goodsDL" placeholder="选择或输入货物名称" value="' + esc(name || '') + '">' +
+  row.innerHTML = '<input class="inp gname" placeholder="选择或输入货物名称" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(name || '') + '">' +
     '<span class="x">×</span>' +
     '<input class="num qty" type="number" inputmode="numeric" value="' + (qty || 1) + '">' +
     '<input class="num cost" type="number" inputmode="decimal" placeholder="成本" value="' + (cost === 0 ? '0' : (cost || '')) + '">' +
@@ -1033,7 +1038,68 @@ function addGoodsLine(name, cost, qty) {
     saveDraft();
   });
   row.querySelectorAll('input').forEach(i => i.addEventListener('input', saveDraft));
+  g.addEventListener('focus', () => gpickShow(g));
+  g.addEventListener('input', () => gpickShow(g));
+  g.addEventListener('blur', () => setTimeout(gpickHide, 200));
   return row;
+}
+
+/* ---------- 货物名称候选（自绘下拉，替代手机上会吞字的系统 datalist） ---------- */
+let GPICK_T = null;
+function gpickEl() {
+  let el = $('gpick');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'gpick'; el.className = 'gpick';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function gpickHide() {
+  const el = $('gpick');
+  if (el) el.style.display = 'none';
+  if (GPICK_T) { clearTimeout(GPICK_T); GPICK_T = null; }
+}
+function gpickShow(input) {
+  const q = (input.value || '').trim().toLowerCase();
+  let items = S.goodsList.slice();
+  if (q) items = items.filter(n => String(n).toLowerCase().indexOf(q) >= 0);
+  items = items.slice(0, 6);
+  const el = gpickEl();
+  if (!items.length) { el.style.display = 'none'; return; }
+  el.innerHTML = items.map(n => {
+    const c = S.goodsCost[n];
+    return '<div data-n="' + esc(n) + '"><span>' + esc(n) + '</span>' +
+      (c != null && c !== '' ? '<i>成本 ' + money(c) + '</i>' : '') + '</div>';
+  }).join('');
+  el.style.display = 'block';
+  const r = input.getBoundingClientRect();
+  const w = Math.min(Math.max(r.width, 260), window.innerWidth - 24);
+  el.style.width = w + 'px';
+  el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  const h = el.offsetHeight || 200;
+  const below = window.innerHeight - r.bottom;
+  el.style.top = (below > h + 10 || r.top < h + 20 ? (r.bottom + 6) : (r.top - h - 6)) + 'px';
+  el.onmousedown = function (e) {
+    const d = e.target.closest ? e.target.closest('[data-n]') : null;
+    if (!d) return;
+    e.preventDefault();
+    gpickPick(input, d.getAttribute('data-n'));
+  };
+  el.ontouchstart = function (e) {
+    const d = e.target.closest ? e.target.closest('[data-n]') : null;
+    if (!d) return;
+    gpickPick(input, d.getAttribute('data-n'));
+  };
+}
+function gpickPick(input, name) {
+  const row = input.parentNode;
+  input.value = name;
+  const c = row ? row.querySelector('.cost') : null;
+  if (c && !c.value && S.goodsCost[name] != null) c.value = S.goodsCost[name];
+  gpickHide();
+  saveDraft();
+  input.blur();
 }
 function pickSeg(id, btn) {
   const box = $(id);
@@ -2319,13 +2385,7 @@ function bindDraft() {
   function bootApp(hasData) {
     if (booted) return;
     booted = true;
-    // datalist
-    const dl = document.createElement('datalist');
-    dl.id = 'goodsDL';
-    document.body.appendChild(dl);
-    const refreshDL = () => { dl.innerHTML = goodsOptions(); };
-    window.refreshGoodsDL = refreshDL;
-    refreshDL();
+    window.refreshGoodsDL = function () {};
     if ($('appVer')) $('appVer').textContent = '版本 ' + String(APP_BUILD).replace(/^20(\d\d)(\d\d)(\d\d).*/, '20$1-$2-$3');
 
     fillSelects();
@@ -2337,9 +2397,18 @@ function bindDraft() {
     restoreDraft();
     renderAll();
     if (!S.records.length) setTimeout(() => toast('还没有数据：请在首页「数据管理」里文件导入备份'), 500);
-    // 每次渲染后刷新货物候选
-    const _renderAll = renderAll;
-    window.renderAll = function () { refreshDL(); _renderAll(); };
+    // 滚动时收起货物候选
+    if (window.addEventListener) {
+      window.addEventListener('scroll', function () { if (typeof gpickHide === 'function') gpickHide(); }, true);
+      window.addEventListener('resize', function () { if (typeof gpickHide === 'function') gpickHide(); });
+    }
+
+    // 注册离线缓存（二次打开秒开）
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker && /^https?:/.test(location.protocol)) {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      }
+    } catch (e) {}
   }
 
   // 1) 首屏：先同步用本机缓存（或离线版内嵌数据）立刻出内容，不等数据库
@@ -2549,13 +2618,19 @@ function closeDatePicker() {
             if (!d || !d.v || d.v === APP_BUILD) return;
             if (sessionStorage.getItem('jzb_upd') === d.v) return;
             sessionStorage.setItem('jzb_upd', d.v);
-            location.replace(location.pathname + '?v=' + encodeURIComponent(d.v));
+            var go = function () { location.replace(location.pathname + '?v=' + encodeURIComponent(d.v)); };
+            if (typeof caches !== 'undefined' && caches.keys) {
+              caches.keys().then(function (ks) {
+                return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+              }).then(go, go);
+            } else go();
           } catch (e) {}
         }).catch(function () {});
       } catch (e) {}
     };
-    if (document.readyState === 'complete') setTimeout(check, 800);
-    else if (window.addEventListener) window.addEventListener('load', function () { setTimeout(check, 800); });
+    var run = function () { setTimeout(check, 300); };
+    if (document.readyState === 'complete') run();
+    else if (window.addEventListener) window.addEventListener('load', run);
   } catch (e) {}
 })();
 
