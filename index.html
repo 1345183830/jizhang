@@ -575,7 +575,7 @@ let FILTER = {bills: 'all', recon: 'all'};
 let PENDING_ONLY = false;
 let RECON_SH = '';
 let BILL_SH = '';
-const APP_BUILD = '20261228113443';
+const APP_BUILD = '20261228113712';
 let EXPANDED = new Set();
 let SEC = {year: true, byshipper: false, hot: false, recent: false, data: false, addrecent: true, settle: true, quick: false};
 
@@ -2341,6 +2341,13 @@ function bindDraft() {
     // 每次渲染后刷新货物候选
     const _renderAll = renderAll;
     window.renderAll = function () { refreshDL(); _renderAll(); };
+
+    // 离线缓存（只影响加载速度，不改变界面与数据逻辑）
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker && /^https?:/.test(location.protocol)) {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      }
+    } catch (e) {}
   }
 
   // 1) 首屏：先同步用本机缓存（或离线版内嵌数据）立刻出内容，不等数据库
@@ -2550,13 +2557,19 @@ function closeDatePicker() {
             if (!d || !d.v || d.v === APP_BUILD) return;
             if (sessionStorage.getItem('jzb_upd') === d.v) return;
             sessionStorage.setItem('jzb_upd', d.v);
-            location.replace(location.pathname + '?v=' + encodeURIComponent(d.v));
+            var go = function () { location.replace(location.pathname + '?v=' + encodeURIComponent(d.v)); };
+            if (typeof caches !== 'undefined' && caches.keys) {
+              caches.keys().then(function (ks) {
+                return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+              }).then(go, go);
+            } else go();
           } catch (e) {}
         }).catch(function () {});
       } catch (e) {}
     };
-    if (document.readyState === 'complete') setTimeout(check, 800);
-    else if (window.addEventListener) window.addEventListener('load', function () { setTimeout(check, 800); });
+    var run = function () { setTimeout(check, 300); };
+    if (document.readyState === 'complete') run();
+    else if (window.addEventListener) window.addEventListener('load', run);
   } catch (e) {}
 })();
 
